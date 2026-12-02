@@ -277,6 +277,24 @@ const handleCheckout = () => {
     });
     return;
   }
+
+  if (!userStore.isLoggedIn) {
+    Swal.fire({
+      icon: 'info',
+      title: 'Vui lòng đăng nhập tài khoản',
+      text: 'Bạn cần đăng nhập hoặc đăng ký tài khoản để lập hợp đồng thuê máy và theo dõi lịch sử đơn hàng của riêng mình.',
+      showCancelButton: true,
+      confirmButtonText: 'Đăng nhập / Đăng ký',
+      cancelButtonText: 'Để sau'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        cartStore.closeDrawer();
+        userStore.openLogin();
+      }
+    });
+    return;
+  }
+
   // Mở modal xác nhận hợp đồng với 3 nhánh nghiệp vụ theo yêu cầu
   isContractModalOpen.value = true;
 };

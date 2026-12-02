@@ -7,7 +7,22 @@ export const OrderService = {
       const response = await apiClient.get('/api/rentals');
       return response.data;
     } catch (err) {
-      return [];
+      return null;
+    }
+  },
+
+  async getMyOrders(user) {
+    try {
+      const response = await apiClient.get('/api/rentals', {
+        params: {
+          mine: 1,
+          maNguoiDung: user?.maNguoiDung || '',
+          email: user?.email || ''
+        }
+      });
+      return response.data;
+    } catch (err) {
+      return null;
     }
   },
 

@@ -597,10 +597,11 @@ const confirmAndSignContract = () => {
 
   // 2. Tạo đơn thuê vào Store & CSDL
   const newOrder = orderStore.taoDonThue({
-    hoTen: userStore.user.hoTen || 'Trần Trọng Nhân',
-    sdt: userStore.user.sdt || '0908123456',
-    email: userStore.user.email || 'trongnhan@stu.edu.vn',
-    cccd: userStore.user.cccd || '079203001234',
+    maNguoiDung: userStore.user.maNguoiDung,
+    hoTen: userStore.user.hoTen || 'Khách Hàng',
+    sdt: userStore.user.sdt || '',
+    email: userStore.user.email || '',
+    cccd: userStore.user.cccd || '',
     diaChi: userStore.user.diaChi || '180 Cao Lỗ, Phường 4, Quận 8, TP.HCM',
     items: cartStore.items,
     startDate: cartStore.startDate,

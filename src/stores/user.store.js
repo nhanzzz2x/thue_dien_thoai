@@ -3,6 +3,19 @@ import { AuthService } from '@/services/auth.service';
 
 const USER_STORAGE_KEY = 'trongnhan_current_user';
 
+const GUEST_USER = {
+  id: null,
+  maNguoiDung: null,
+  email: '',
+  hoTen: '',
+  sdt: '',
+  cccd: '',
+  diaChi: '',
+  khachMoi: true,
+  maNhaCungCap: 'LOCAL',
+  vaiTro: 'KHACH'
+};
+
 function loadSavedSession() {
   try {
     const raw = localStorage.getItem(USER_STORAGE_KEY);
@@ -22,18 +35,7 @@ export const useUserStore = defineStore('user', {
       isAdmin: savedUser?.vaiTro === 'ADMIN' || savedUser?.role === 'ADMIN',
       isAuthModalOpen: false,
       authMode: 'LOGIN',
-      user: savedUser || {
-        id: 1,
-        maNguoiDung: 'USER_01',
-        email: 'trongnhan@stu.edu.vn',
-        hoTen: 'Trần Trọng Nhân',
-        sdt: '0987654321',
-        cccd: '079201008899',
-        diaChi: '180 Cao Lỗ, Phường 4, Quận 8, TP.HCM',
-        khachMoi: true,
-        maNhaCungCap: 'LOCAL',
-        vaiTro: 'KHACH_HANG'
-      }
+      user: savedUser || { ...GUEST_USER }
     };
   },
 
@@ -134,6 +136,7 @@ export const useUserStore = defineStore('user', {
       localStorage.removeItem(USER_STORAGE_KEY);
       this.isLoggedIn = false;
       this.isAdmin = false;
+      this.user = { ...GUEST_USER };
     }
   }
 });

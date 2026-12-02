@@ -123,11 +123,16 @@
 
 <script setup>
 // IMPORT ORDER STORE & PHONE STORE ĐỂ HIỂN THỊ BADGE SỐ LƯỢNG TRÊN MENU
+import { onMounted } from 'vue';
 import { useOrderStore } from '@/stores/order.store';
 import { usePhoneStore } from '@/stores/phone.store';
 
 const orderStore = useOrderStore();
 const phoneStore = usePhoneStore();
+
+onMounted(() => {
+  orderStore.fetchOrders({ all: true });
+});
 </script>
 
 <style scoped>

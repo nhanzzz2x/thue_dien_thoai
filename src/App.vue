@@ -23,11 +23,13 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { usePhoneStore } from '@/stores/phone.store';
 import { useOrderStore } from '@/stores/order.store';
+import { useUserStore } from '@/stores/user.store';
 import MobileBottomNav from '@/components/MobileBottomNav.vue';
 
 const route = useRoute();
 const phoneStore = usePhoneStore();
 const orderStore = useOrderStore();
+const userStore = useUserStore();
 const showBackToTop = ref(false);
 
 const isAdminRoute = computed(() => {
@@ -46,10 +48,13 @@ let syncTimer = null;
 
 const syncMysqlRealtime = async () => {
   if (document.hidden) return;
-  await Promise.all([
-    phoneStore.fetchPhones(),
-    orderStore.fetchOrders()
-  ]);
+  const tasks = [phoneStore.fetchPhones()];
+  if (isAdminRoute.value || userStore.isAdmin) {
+    tasks.push(orderStore.fetchOrders({ all: true }));
+  } else if (userStore.isLoggedIn) {
+    tasks.push(orderStore.fetchOrders({ user: userStore.user }));
+  }
+  await Promise.all(tasks);
 };
 
 onMounted(async () => {

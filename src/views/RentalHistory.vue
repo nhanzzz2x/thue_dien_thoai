@@ -14,6 +14,9 @@
           </h3>
           <p class="text-muted small mb-0">
             Theo dõi tiến trình duyệt đơn, trạng thái thiết bị đang thuê và thời gian hoàn tất trả cọc.
+            <span v-if="userStore.isLoggedIn" class="ms-1 badge bg-primary-subtle text-primary border border-primary-subtle">
+              <i class="fa fa-user-circle me-1"></i> {{ userStore.user.hoTen }} ({{ userStore.user.email }})
+            </span>
           </p>
         </div>
 
@@ -22,6 +25,28 @@
         </router-link>
       </div>
 
+      <!-- KHI CHƯA ĐĂNG NHẬP: BẮT BUỘC ĐĂNG NHẬP ĐỂ BẢO MẬT LỊCH SỬ CÁ NHÂN       -->
+      <div v-if="!userStore.isLoggedIn" class="text-center py-5 bg-white rounded-4 border p-5 shadow-sm">
+        <div class="mb-3">
+          <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary" style="width: 72px; height: 72px;">
+            <i class="fa fa-lock fs-2"></i>
+          </span>
+        </div>
+        <h5 class="fw-bold text-dark mb-2">Vui lòng đăng nhập để xem lịch sử thuê máy</h5>
+        <p class="text-muted small mx-auto mb-4" style="max-width: 480px;">
+          Để bảo mật thông tin cá nhân, CCCD và hợp đồng thuê thiết bị, mỗi tài khoản chỉ được xem lịch sử đơn hàng của chính mình sau khi đăng nhập.
+        </p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-primary px-4 py-2 fw-semibold" @click="userStore.openLogin">
+            <i class="fa fa-sign-in me-1"></i> Đăng nhập ngay
+          </button>
+          <button type="button" class="btn btn-outline-primary px-4 py-2 fw-semibold" @click="userStore.openRegister">
+            <i class="fa fa-user-plus me-1"></i> Đăng ký tài khoản mới
+          </button>
+        </div>
+      </div>
+
+      <template v-else>
       <!-- CÁC TAB LỌC TRẠNG THÁI ĐƠN HÀNG NHANH                                    -->
       <!-- ERD: DonThue.TrangThai (CHO_DUYET, DANG_THUE, HOAN_TAT_TRA_COC...)                   -->
       <div class="status-tabs-nav d-flex flex-wrap gap-2 mb-4">
@@ -164,6 +189,7 @@
           <i class="fa fa-search me-1"></i> Khám phá danh sách điện thoại
         </router-link>
       </div>
+      </template>
     </main>
 
     <!-- MODAL XEM & IN HỢP ĐỒNG THUÊ THIẾT BỊ ĐIỆN TỬ (HopDong_HoaDon ERD)          -->
@@ -260,9 +286,10 @@
 
 <script setup>
 // IMPORT CÁC MODULE VUE & STORE ORDER
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import Swal from 'sweetalert2';
-import { useOrderStore } from '@/stores/order.store';
+import { useOrderStore, orderBelongsToUser } from '@/stores/order.store';
+import { useUserStore } from '@/stores/user.store';
 import { convertToVND, onImgError } from '@/utils/formatters';
 import Header from '@/components/Header.vue';
 import NavigationBar from '@/components/NavigationBar.vue';
@@ -270,15 +297,32 @@ import Footer from '@/components/Footer.vue';
 import CartDrawer from '@/components/CartDrawer.vue';
 import AuthModal from '@/components/AuthModal.vue';
 
-// Khởi tạo order store và trạng thái tab đang chọn
-// Initialize order store and active status filter tab
+// Khởi tạo order store, user store và trạng thái tab đang chọn
+// Initialize order store, user store and active status filter tab
 const orderStore = useOrderStore();
+const userStore = useUserStore();
 const currentTab = ref('ALL');
 const selectedOrderForContract = ref(null);
 
-onMounted(() => {
+const loadUserOrders = async () => {
+  if (!userStore.isLoggedIn) return;
+  await orderStore.fetchOrders({ user: userStore.user });
+};
+
+onMounted(async () => {
   orderStore.syncFromStorage();
+  await loadUserOrders();
 });
+
+watch(
+  () => [userStore.isLoggedIn, userStore.user?.maNguoiDung, userStore.user?.email],
+  async ([loggedIn]) => {
+    currentTab.value = 'ALL';
+    if (loggedIn) {
+      await loadUserOrders();
+    }
+  }
+);
 
 // Danh sách các tab trạng thái đơn thuê
 // Status tab list with corresponding icon and ERD state
@@ -289,17 +333,23 @@ const statusTabs = [
   { label: 'Đã hoàn tất', value: 'HOAN_TAT_TRA_COC', icon: 'fa-check-circle' }
 ];
 
+// CHỈ LẤY CÁC ĐƠN THUÊ CỦA ĐÚNG TÀI KHOẢN ĐANG ĐĂNG NHẬP
+const userOrders = computed(() => {
+  if (!userStore.isLoggedIn) return [];
+  return orderStore.orders.filter(o => orderBelongsToUser(o, userStore.user));
+});
+
 // Hàm đếm số đơn thuộc từng tab
 // Function to count number of orders in each tab
 const getTabCount = (tabValue) => {
-  if (tabValue === 'ALL') return orderStore.orders.length;
-  return orderStore.orders.filter(o => o.trangThai === tabValue).length;
+  if (tabValue === 'ALL') return userOrders.value.length;
+  return userOrders.value.filter(o => o.trangThai === tabValue).length;
 };
 
 // DANH SÁCH ĐƠN THUÊ ĐÃ LỌC THEO TAB TRẠNG THÁI
 const filteredUserOrders = computed(() => {
-  if (currentTab.value === 'ALL') return orderStore.orders;
-  return orderStore.orders.filter(o => o.trangThai === currentTab.value);
+  if (currentTab.value === 'ALL') return userOrders.value;
+  return userOrders.value.filter(o => o.trangThai === currentTab.value);
 });
 
 // ĐỊNH SẮC MÀU HUY HIỆU TRẠNG THÁI (CSS BADGE CLASS)

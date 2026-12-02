@@ -5,21 +5,74 @@ import pool from '../db.js';
 import { mapMethodText, buildStatusTimeline } from '../helpers/rental.helper.js';
 import { ensureAuthLookups } from '../helpers/auth.helper.js';
 
-// 1. Lấy toàn bộ danh sách đơn thuê
+// 1. Lấy danh sách đơn thuê (Admin lấy tất cả, Khách hàng lấy đúng đơn của tài khoản mình)
 export async function getAllRentals(req, res) {
   try {
-    const [orders] = await pool.query(`
-      SELECT d.*, u.email AS userEmail, u.CCCD AS userCccd,
-             cp.MaChiTiet, cp.TransactionId, cp.SoTienCoc, cp.PhuongThuc, cp.TinhTrangCoc, cp.TrangThai AS trangThaiCoc,
-             gn.MaPhieu AS maPhieuGiaoNhan, gn.DieuKhoanHopDong, gn.TinhTrangLucGiao, gn.NgayTra, gn.TinhTrangLucTra, gn.QuaHan, gn.phuThu,
-             hd.MaHopDong, hd.NgayKy, hd.TongGiaTri, hd.DieuKhoanBaoHanh, hd.ThoiGianTraMay
-      FROM donthue d
-      LEFT JOIN nguoidung u ON d.MaNguoiDung = u.MaNguoiDung
-      LEFT JOIN chitietphieuthue cp ON d.MaDon = cp.MaDon
-      LEFT JOIN hopdong_giaonhan gn ON d.MaDon = gn.MaDon
-      LEFT JOIN hopdong_hoadon hd ON d.MaDon = hd.MaDon
-      ORDER BY d.ngayTao DESC
-    `);
+    const isMineScope = String(req.query.mine || '') === '1';
+    let filterUserId = String(req.query.maNguoiDung || '').trim();
+    let filterEmail = String(req.query.email || '').trim().toLowerCase();
+
+    if (isMineScope) {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+      if (token) {
+        try {
+          const [tokenRows] = await pool.query(
+            `SELECT ut.MaNguoiDung, u.email
+             FROM usertoken ut
+             JOIN nguoidung u ON ut.MaNguoiDung = u.MaNguoiDung
+             WHERE ut.Token = ? AND ut.thoiGianHetHan > NOW()
+               AND ut.Token NOT IN (SELECT token FROM invalidtoken)
+             LIMIT 1`,
+            [token]
+          );
+          if (tokenRows.length > 0) {
+            filterUserId = tokenRows[0].MaNguoiDung;
+            filterEmail = String(tokenRows[0].email || '').trim().toLowerCase();
+          }
+        } catch (e) {
+          // Fallback to query params if token table check fails
+        }
+      }
+
+      if (!filterUserId && !filterEmail) {
+        return res.json([]);
+      }
+    }
+
+    const whereClauses = [];
+    const queryParams = [];
+    if (isMineScope) {
+      const subClauses = [];
+      if (filterUserId) {
+        subClauses.push('d.MaNguoiDung = ?');
+        queryParams.push(filterUserId);
+      }
+      if (filterEmail) {
+        subClauses.push('LOWER(u.email) = ?');
+        queryParams.push(filterEmail);
+      }
+      if (subClauses.length > 0) {
+        whereClauses.push(`(${subClauses.join(' OR ')})`);
+      }
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+    const [orders] = await pool.query(
+      `SELECT d.*, u.email AS userEmail, u.CCCD AS userCccd,
+              cp.MaChiTiet, cp.TransactionId, cp.SoTienCoc, cp.PhuongThuc, cp.TinhTrangCoc, cp.TrangThai AS trangThaiCoc,
+              gn.MaPhieu AS maPhieuGiaoNhan, gn.DieuKhoanHopDong, gn.TinhTrangLucGiao, gn.NgayTra, gn.TinhTrangLucTra, gn.QuaHan, gn.phuThu,
+              hd.MaHopDong, hd.NgayKy, hd.TongGiaTri, hd.DieuKhoanBaoHanh, hd.ThoiGianTraMay
+       FROM donthue d
+       LEFT JOIN nguoidung u ON d.MaNguoiDung = u.MaNguoiDung
+       LEFT JOIN chitietphieuthue cp ON d.MaDon = cp.MaDon
+       LEFT JOIN hopdong_giaonhan gn ON d.MaDon = gn.MaDon
+       LEFT JOIN hopdong_hoadon hd ON d.MaDon = hd.MaDon
+       ${whereSql}
+       ORDER BY d.ngayTao DESC`,
+      queryParams
+    );
 
     const [details] = await pool.query(`
       SELECT ct.*, dt.TenDienThoai, dt.MacDinh, dt.SoIMEI_Serial, dt.tienCocYeuCau, ch.RAM_ROM
@@ -49,6 +102,7 @@ export async function getAllRentals(req, res) {
 
       return {
         maDonThue: o.MaDon,
+        maNguoiDung: o.MaNguoiDung,
         ngayTao: String(o.ngayTao || '').slice(0, 16),
         khachHang: {
           hoTen: o.NguoiNhan,
@@ -139,13 +193,20 @@ export async function createRental(req, res) {
     const customerCccd = kh.cccd || '079201008899';
 
     await ensureAuthLookups(conn);
-    const [existingUsers] = await conn.query('SELECT MaNguoiDung FROM nguoidung WHERE LOWER(email) = ?', [customerEmail]);
+    const requestedUserId = b.maNguoiDung ? String(b.maNguoiDung).trim() : '';
+    let existingUsers = [];
+    if (requestedUserId) {
+      [existingUsers] = await conn.query('SELECT MaNguoiDung FROM nguoidung WHERE MaNguoiDung = ?', [requestedUserId]);
+    }
+    if (existingUsers.length === 0) {
+      [existingUsers] = await conn.query('SELECT MaNguoiDung FROM nguoidung WHERE LOWER(email) = ?', [customerEmail]);
+    }
     let maNguoiDung;
     if (existingUsers.length > 0) {
       maNguoiDung = existingUsers[0].MaNguoiDung;
       await conn.query('UPDATE nguoidung SET Sdt = COALESCE(?, Sdt), DiaChi = COALESCE(?, DiaChi), CCCD = COALESCE(?, CCCD) WHERE MaNguoiDung = ?', [customerPhone, customerAddr, customerCccd, maNguoiDung]);
     } else {
-      maNguoiDung = `USR_${Date.now()}`;
+      maNguoiDung = requestedUserId || `USR_${Date.now()}`;
       await conn.query('INSERT INTO nguoidung (MaNguoiDung, tenNguoiDung, email, MatKhau, Sdt, DiaChi, CCCD, khachMoi, maNhaCungCap) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)', [maNguoiDung, customerName, customerEmail, '123456', customerPhone, customerAddr, customerCccd, 'LOCAL']);
       await conn.query('INSERT IGNORE INTO nguoidung_phanquyen (MaNguoiDung, VaiTro) VALUES (?, ?)', [maNguoiDung, 'ROLE_USER']);
     }

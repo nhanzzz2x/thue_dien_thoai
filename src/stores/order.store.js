@@ -8,10 +8,26 @@ import { OrderService } from '@/services/order.service';
 
 const STORAGE_KEY = 'trongnhan_orders';
 
+// Kiểm tra đơn thuê có thuộc về tài khoản người dùng đang đăng nhập hay không
+export function orderBelongsToUser(order, user) {
+  if (!order || !user) return false;
+  const userId = String(user.maNguoiDung || '').trim();
+  const userEmail = String(user.email || '').trim().toLowerCase();
+  if (!userId && !userEmail) return false;
+
+  const orderUserId = String(order.maNguoiDung || '').trim();
+  const orderEmail = String(order.khachHang?.email || '').trim().toLowerCase();
+
+  if (userId && orderUserId && userId === orderUserId) return true;
+  if (userEmail && orderEmail && userEmail === orderEmail) return true;
+  return false;
+}
+
 // Danh sách các đơn thuê mẫu ban đầu (Initial mock rental orders)
 const defaultMockOrders = [
   {
     maDonThue: 'DT-20261028-001',                               // ERD: DonThue.ma_don_thue (Mã đơn thuê duy nhất)
+    maNguoiDung: 'USER_01',                                     // ERD: DonThue.MaNguoiDung
     ngayTao: '2026-10-28 09:30',                                // Thời điểm tạo đơn (Created timestamp)
     khachHang: {                                                // ERD: NguoiDung (Khách hàng thuê máy)
       hoTen: 'Trần Trong Nhân',                                  // tenNguoiDung
@@ -52,6 +68,7 @@ const defaultMockOrders = [
   },
   {
     maDonThue: 'DT-20261029-002',
+    maNguoiDung: 'USER_02',
     ngayTao: '2026-10-29 14:10',
     khachHang: {
       hoTen: 'Nguyễn Hoài Thịnh',
@@ -90,6 +107,7 @@ const defaultMockOrders = [
   },
   {
     maDonThue: 'DT-20261025-003',
+    maNguoiDung: 'USER_03',
     ngayTao: '2026-10-25 11:00',
     khachHang: {
       hoTen: 'Lê Hoàng Long',
@@ -239,9 +257,24 @@ export const useOrderStore = defineStore('order', {
       }
     },
 
-    // HÀM: TẢI & ĐỒNG BỘ ĐƠN THUÊ TRỰC TIẾP TỪ MYSQL WAMPSERVER (GET /api/rentals)
-    async fetchOrders() {
+    // HÀM: TẢI & ĐỒNG BỘ ĐƠN THUÊ TRỰC TIẾP TỪ MYSQL (GET /api/rentals)
+    async fetchOrders(options = {}) {
       try {
+        if (options.user && !options.all) {
+          const data = await OrderService.getMyOrders(options.user);
+          if (Array.isArray(data)) {
+            const others = this.orders.filter(o => !orderBelongsToUser(o, options.user));
+            const merged = [...data, ...others];
+            if (JSON.stringify(this.orders) !== JSON.stringify(merged)) {
+              this.orders = merged;
+              persistOrders(this.orders);
+            }
+          } else {
+            this.syncFromStorage();
+          }
+          return;
+        }
+
         const data = await OrderService.getAllOrders();
         if (Array.isArray(data) && data.length > 0) {
           if (JSON.stringify(this.orders) !== JSON.stringify(data)) {
@@ -271,6 +304,7 @@ export const useOrderStore = defineStore('order', {
       // 3. Khởi tạo đối tượng đơn thuê khớp chuẩn ERD
       const newOrder = {
         maDonThue,
+        maNguoiDung: payload.maNguoiDung || null,
         ngayTao: timeStr,
         khachHang: {
           hoTen: payload.hoTen,

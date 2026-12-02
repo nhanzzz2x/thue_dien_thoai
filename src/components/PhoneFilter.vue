@@ -12,7 +12,7 @@
             <i class="fa fa-sliders text-primary"></i>
           </div>
           <div>
-            <h5 class="fw-bold mb-0">Bộ Lọc Cấu Hình Đa Tiêu Chí (ERD Filter)</h5>
+            <h5 class="fw-bold mb-0">Bộ Lọc Cấu Hình </h5>
             <small class="text-muted d-none d-sm-inline">Ánh xạ trực tiếp thực thể <code>DienThoai</code> & <code>CauHinh_PhienBan</code></small>
           </div>
         </div>
