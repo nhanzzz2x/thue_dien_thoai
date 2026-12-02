@@ -387,13 +387,19 @@ export const usePhoneStore = defineStore('phone', {
       }
     },
 
-    // Cập nhật trạng thái máy
-    setPhoneStatus(id, newStatus) {
+    // Cập nhật trạng thái máy (đồng bộ cả localStorage lẫn MySQL)
+    async setPhoneStatus(id, newStatus) {
       const phone = this.getPhoneById(id);
       if (phone) {
         phone.TinhTrangMay = newStatus;
         phone.TinhTrangMayText = newStatus === 'SAN_SANG' ? 'Sẵn sàng thuê' : (newStatus === 'BAO_TRI' ? 'Bảo trì' : 'Đang thuê');
         persistPhones(this.phones);
+      }
+
+      try {
+        await PhoneService.updatePhone(id, { TinhTrangMay: newStatus });
+      } catch (err) {
+        console.warn('Backend offline, đã cập nhật trạng thái máy vào localStorage:', err);
       }
     },
 

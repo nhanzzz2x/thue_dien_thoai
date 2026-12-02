@@ -133,6 +133,7 @@ DROP TABLE IF EXISTS `dienthoai`;
 CREATE TABLE IF NOT EXISTS `dienthoai` (
   `maDienThoai` int NOT NULL AUTO_INCREMENT,
   `TenDienThoai` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `hangSanXuat` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `MaCauHinh` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `giaThueNgay` decimal(12,2) NOT NULL,
   `giaKhuyenMai` decimal(12,2) DEFAULT NULL,

@@ -4,9 +4,28 @@
 import pool from '../db.js';
 import { formatPhoneRow, detectCategory, FALLBACK_IMG } from '../helpers/phone.helper.js';
 
+let brandColumnEnsured = false;
+
+async function ensurePhoneBrandColumn(conn = pool) {
+  if (brandColumnEnsured) return;
+  try {
+    const [cols] = await conn.query(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dienthoai' AND COLUMN_NAME = 'hangSanXuat'`
+    );
+    if (cols.length === 0) {
+      await conn.query('ALTER TABLE dienthoai ADD COLUMN hangSanXuat VARCHAR(50) NULL AFTER TenDienThoai');
+    }
+    brandColumnEnsured = true;
+  } catch (e) {
+    console.warn('Không thể kiểm tra/bổ sung cột hangSanXuat:', e.message);
+  }
+}
+
 // 1. Lấy toàn bộ danh sách điện thoại trong kho
 export async function getAllPhones(req, res) {
   try {
+    await ensurePhoneBrandColumn(pool);
     const [phones] = await pool.query(`
       SELECT d.*, c.Chipset, c.RAM_ROM, c.HeDieuHanh, c.ThongSoCamera_Pin
       FROM dienthoai d
@@ -38,6 +57,7 @@ export async function getPhoneById(req, res) {
 
 // 3. Thêm điện thoại mới vào kho (Admin)
 export async function createPhone(req, res) {
+  await ensurePhoneBrandColumn(pool);
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -110,6 +130,7 @@ export async function createPhone(req, res) {
 
 // 4. Cập nhật thông tin điện thoại (Admin)
 export async function updatePhone(req, res) {
+  await ensurePhoneBrandColumn(pool);
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
