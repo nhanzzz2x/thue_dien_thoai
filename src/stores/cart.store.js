@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia';
 import { mockVouchers } from '@/data/mockData';
 
+// Hạn mức bảo lãnh tối đa khi thế chân bằng CCCD gắn chip (10 triệu VNĐ)
+export const CCCD_DEPOSIT_LIMIT = 10000000;
+
 // Pinia Store quản lý Giỏ thuê, Thời gian thuê, Tiền cọc & Khuyến mãi
 export const useCartStore = defineStore('cart', {
   state: () => {
@@ -41,10 +44,19 @@ export const useCartStore = defineStore('cart', {
     totalDepositRequired: (state) =>
       state.items.reduce((total, item) => total + item.phone.tienCocYeuCau * item.quantity, 0),
 
+    // Số tiền được CCCD bảo lãnh (tối đa 10.000.000₫)
+    cccdCoveredAmount: (state) => {
+      if (state.selectedDepositMethod !== 'GIAY_TO_TUY_THAN') return 0;
+      return Math.min(state.totalDepositRequired, CCCD_DEPOSIT_LIMIT);
+    },
+
     // Số tiền mặt cần cọc thực tế theo phương thức thế chân
+    // Quy tắc CCCD: Bảo lãnh tối đa 10tr. Tổng định mức > 10tr phải thanh toán thêm phần chênh lệch (VD: 11tr -> cọc thêm 1tr)
     actualCashDeposit: (state) => {
       const baseDeposit = state.totalDepositRequired;
-      if (state.selectedDepositMethod === 'GIAY_TO_TUY_THAN') return Math.round(baseDeposit * 0.15);
+      if (state.selectedDepositMethod === 'GIAY_TO_TUY_THAN') {
+        return Math.max(0, baseDeposit - CCCD_DEPOSIT_LIMIT);
+      }
       if (state.selectedDepositMethod === 'MAY_ANH_MAY_TINH') return 0;
       return baseDeposit;
     },

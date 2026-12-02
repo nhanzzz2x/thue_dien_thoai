@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS `chitietphieuthue` (
   `PhuongThuc` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `TinhTrangCoc` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `TrangThai` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'CHO_XU_LY',
+  `AnhCccdMatTruoc` longtext COLLATE utf8mb4_unicode_ci,
+  `AnhCccdMatSau` longtext COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`MaChiTiet`),
   UNIQUE KEY `UK_ChiTietPhieuThue_MaDon` (`MaDon`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

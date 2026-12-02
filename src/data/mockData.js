@@ -410,10 +410,10 @@ export const depositMethods = [
     id: "GIAY_TO_TUY_THAN",
     title: "Căn Cước Công Dân (CCCD)",
     icon: "fa-id-card",
-    badge: "Phổ biến nhất",
-    description: "Giữ CCCD gắn chip gốc kèm giấy phép lái xe/hộ chiếu. Giảm 70% tiền cọc mặt.",
-    depositRate: "Chỉ cọc từ 10% - 20% giá trị máy",
-    documents: "CCCD gắn chip chính chủ + Giấy tờ xe / Bằng lái"
+    badge: "Bảo lãnh tối đa 10 triệu",
+    description: "Chụp 2 mặt CCCD gắn chip để bảo lãnh tối đa 10.000.000₫. Đơn trên 10 triệu chỉ cần cọc thêm phần tiền chênh lệch còn lại.",
+    depositRate: "Miễn cọc nếu ≤ 10tr • Trên 10tr cọc phần dư (VD: 11tr → cọc 1tr)",
+    documents: "Ảnh chụp 2 mặt CCCD gắn chip chính chủ (+ cọc phần dư nếu > 10tr)"
   },
   {
     id: "CHUYEN_KHOAN",

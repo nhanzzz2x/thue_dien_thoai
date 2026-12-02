@@ -5,9 +5,36 @@ import pool from '../db.js';
 import { mapMethodText, buildStatusTimeline } from '../helpers/rental.helper.js';
 import { ensureAuthLookups } from '../helpers/auth.helper.js';
 
+let cccdColumnsEnsured = false;
+
+// Đảm bảo bảng chitietphieuthue có 2 cột lưu ảnh CCCD mặt trước & mặt sau
+async function ensureCccdColumns(conn = pool) {
+  if (cccdColumnsEnsured) return;
+  try {
+    const [cols] = await conn.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'chitietphieuthue'
+         AND COLUMN_NAME IN ('AnhCccdMatTruoc', 'AnhCccdMatSau')`
+    );
+    const existing = new Set(cols.map((c) => c.COLUMN_NAME));
+    if (!existing.has('AnhCccdMatTruoc')) {
+      await conn.query('ALTER TABLE chitietphieuthue ADD COLUMN AnhCccdMatTruoc LONGTEXT NULL');
+    }
+    if (!existing.has('AnhCccdMatSau')) {
+      await conn.query('ALTER TABLE chitietphieuthue ADD COLUMN AnhCccdMatSau LONGTEXT NULL');
+    }
+    cccdColumnsEnsured = true;
+  } catch (e) {
+    console.warn('Không thể kiểm tra/bổ sung cột ảnh CCCD:', e.message);
+  }
+}
+
 // 1. Lấy danh sách đơn thuê (Admin lấy tất cả, Khách hàng lấy đúng đơn của tài khoản mình)
 export async function getAllRentals(req, res) {
   try {
+    await ensureCccdColumns(pool);
     const isMineScope = String(req.query.mine || '') === '1';
     let filterUserId = String(req.query.maNguoiDung || '').trim();
     let filterEmail = String(req.query.email || '').trim().toLowerCase();
@@ -62,6 +89,7 @@ export async function getAllRentals(req, res) {
     const [orders] = await pool.query(
       `SELECT d.*, u.email AS userEmail, u.CCCD AS userCccd,
               cp.MaChiTiet, cp.TransactionId, cp.SoTienCoc, cp.PhuongThuc, cp.TinhTrangCoc, cp.TrangThai AS trangThaiCoc,
+              cp.AnhCccdMatTruoc, cp.AnhCccdMatSau,
               gn.MaPhieu AS maPhieuGiaoNhan, gn.DieuKhoanHopDong, gn.TinhTrangLucGiao, gn.NgayTra, gn.TinhTrangLucTra, gn.QuaHan, gn.phuThu,
               hd.MaHopDong, hd.NgayKy, hd.TongGiaTri, hd.DieuKhoanBaoHanh, hd.ThoiGianTraMay
        FROM donthue d
@@ -124,6 +152,8 @@ export async function getAllRentals(req, res) {
         tienGiamGia: Math.max(0, rawSubTotal - finalRental),
         tongTienThue: finalRental,
         tongThanhToanBanDau: Number(o.TongTien || finalRental + cashDeposit),
+        anhCccdMatTruoc: o.AnhCccdMatTruoc || null,
+        anhCccdMatSau: o.AnhCccdMatSau || null,
         maGiaoDichQr: o.TransactionId || null,
         trangThai: o.MaTrangThai || 'CHO_DUYET',
         ghiChuKiemTraMay: o.TinhTrangLucGiao || 'Máy nguyên zin 99%, đầy đủ cáp sạc.',
@@ -179,6 +209,7 @@ export async function getContractById(req, res) {
 
 // 3. Đặt đơn thuê thiết bị mới (Transaction ACID đa bảng)
 export async function createRental(req, res) {
+  await ensureCccdColumns(pool);
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -249,8 +280,17 @@ export async function createRental(req, res) {
     const maChiTietCoc = `COC_${Date.now()}`;
     const phuongThucCoc = b.hinhThucCoc || b.datCoc?.phuongThuc || 'GIAY_TO_TUY_THAN';
     await conn.query(
-      "INSERT INTO chitietphieuthue (MaChiTiet, MaDon, TransactionId, SoTienCoc, PhuongThuc, TinhTrangCoc, TrangThai) VALUES (?, ?, ?, ?, ?, ?, 'CHO_XU_LY')",
-      [maChiTietCoc, maDon, b.maGiaoDichQr || null, tienCoc, phuongThucCoc, mapMethodText(phuongThucCoc, b.hinhThucCocText || b.datCoc?.tinhTrangCoc)]
+      "INSERT INTO chitietphieuthue (MaChiTiet, MaDon, TransactionId, SoTienCoc, PhuongThuc, TinhTrangCoc, TrangThai, AnhCccdMatTruoc, AnhCccdMatSau) VALUES (?, ?, ?, ?, ?, ?, 'CHO_XU_LY', ?, ?)",
+      [
+        maChiTietCoc,
+        maDon,
+        b.maGiaoDichQr || null,
+        tienCoc,
+        phuongThucCoc,
+        mapMethodText(phuongThucCoc, b.hinhThucCocText || b.datCoc?.tinhTrangCoc),
+        b.anhCccdMatTruoc || null,
+        b.anhCccdMatSau || null
+      ]
     );
 
     const maPhieuGiaoNhan = `BG_${Date.now()}`;

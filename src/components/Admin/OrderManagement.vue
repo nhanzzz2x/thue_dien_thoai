@@ -199,50 +199,129 @@
 
     <!-- MODAL XEM CHI TIẾT ĐƠN & BIÊN BẢN NGHIỆM THU (ORDER DETAIL & INSPECTION MODAL)          -->
     <!-- Ánh xạ ERD: Thực thể `HopDong_GiaoNhan`, `PhieuHoanTra`, `ChiTietDonThue`                -->
-    <div v-if="selectedOrder" class="modal-backdrop-custom d-flex align-items-center justify-content-center p-3">
-      <div class="modal-dialog-custom bg-white rounded-4 p-4 shadow-lg border" style="max-width: 650px; width: 100%; max-height: 90vh; overflow-y: auto;">
-        <div class="d-flex justify-content-between align-items-center pb-2 border-bottom mb-3">
-          <h5 class="fw-bold mb-0 text-dark">
-            <i class="fa fa-info-circle text-primary me-1"></i> Chi Tiết Đơn Thuê: {{ selectedOrder.maDonThue }}
-          </h5>
-          <button class="btn-close" @click="selectedOrder = null"></button>
+    <div v-if="selectedOrder" class="modal-backdrop-custom d-flex align-items-center justify-content-center p-3" @click.self="selectedOrder = null">
+      <div class="modal-dialog-custom bg-white rounded-4 p-4 shadow-lg border" style="max-width: 760px; width: 100%; max-height: 92vh; overflow-y: auto;">
+        <div class="d-flex justify-content-between align-items-center pb-2 border-bottom mb-3 gap-2 flex-wrap">
+          <div>
+            <h5 class="fw-bold mb-0 text-dark">
+              <i class="fa fa-info-circle text-primary me-1"></i> Chi Tiết Đơn Thuê: {{ selectedOrder.maDonThue }}
+            </h5>
+            <small class="text-muted">Ngày tạo: {{ selectedOrder.ngayTao }}</small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge rounded-pill px-3 py-2" :class="getStatusBadgeClass(selectedOrder.trangThai)">
+              {{ getStatusText(selectedOrder.trangThai) }}
+            </span>
+            <button class="btn-close" @click="selectedOrder = null"></button>
+          </div>
         </div>
 
         <!-- Khối 1: Thông tin khách hàng (Customer Information Card) -->
-        <div class="bg-light p-3 rounded-3 mb-3 small">
-          <h6 class="fw-bold text-dark mb-2">THÔNG TIN KHÁCH HÀNG</h6>
+        <div class="bg-light p-3 rounded-3 mb-3 small border">
+          <h6 class="fw-bold text-dark mb-2">
+            <i class="fa fa-user-circle text-primary me-1"></i> THÔNG TIN KHÁCH HÀNG
+          </h6>
           <div class="row g-2">
             <div class="col-sm-6">Họ tên: <strong>{{ selectedOrder.khachHang.hoTen }}</strong></div>
             <div class="col-sm-6">SĐT: <strong>{{ selectedOrder.khachHang.sdt }}</strong></div>
-            <div class="col-sm-6">CCCD: <strong>{{ selectedOrder.khachHang.cccd }}</strong></div>
+            <div class="col-sm-6">Số CCCD: <strong>{{ selectedOrder.khachHang.cccd }}</strong></div>
             <div class="col-sm-6">Email: <strong>{{ selectedOrder.khachHang.email }}</strong></div>
-            <div class="col-12">Địa chỉ: <strong>{{ selectedOrder.khachHang.diaChi }}</strong></div>
+            <div class="col-12">Địa chỉ nhận máy: <strong>{{ selectedOrder.khachHang.diaChi }}</strong></div>
           </div>
         </div>
 
-        <!-- Khối 2: Danh sách thiết bị và tiền cọc (Devices & Deposit Breakdown) -->
-        <div class="bg-light p-3 rounded-3 mb-3 small">
-          <h6 class="fw-bold text-dark mb-2">THIẾT BỊ ĐIỆN THOẠI THUÊ</h6>
-          <div v-for="dev in selectedOrder.danhSachMay" :key="dev.maDienThoai" class="d-flex justify-content-between border-bottom pb-2 mb-2">
-            <div>
-              <strong>{{ dev.TenDienThoai }}</strong>
-              <div class="text-muted">IMEI/Serial: <span class="font-monospace text-primary">{{ dev.SoIMEI_Serial }}</span></div>
+        <!-- Khối 2: Danh sách thiết bị, tiền thuê và tiền cọc (Devices & Financial Breakdown) -->
+        <div class="bg-light p-3 rounded-3 mb-3 small border">
+          <h6 class="fw-bold text-dark mb-2">
+            <i class="fa fa-mobile text-primary me-1"></i> THIẾT BỊ ĐIỆN THOẠI THUÊ & CHI TIẾT THANH TOÁN
+          </h6>
+          <div v-for="dev in selectedOrder.danhSachMay" :key="dev.maDienThoai" class="d-flex align-items-center justify-content-between gap-2 border-bottom pb-2 mb-2 bg-white p-2 rounded-3">
+            <div class="d-flex align-items-center gap-2">
+              <img v-if="dev.MacDinh" :src="dev.MacDinh" :alt="dev.TenDienThoai" class="rounded border p-0.5" style="width: 44px; height: 44px; object-fit: contain;" />
+              <div>
+                <strong>{{ dev.TenDienThoai }}</strong> <span class="badge bg-secondary-subtle text-dark ms-1">x{{ dev.quantity || 1 }}</span>
+                <div class="text-muted">IMEI/Serial: <span class="font-monospace text-primary">{{ dev.SoIMEI_Serial }}</span> &bull; {{ dev.RAM_ROM || '8GB / 256GB' }}</div>
+              </div>
             </div>
             <div class="text-end">
               <span class="text-danger fw-bold">{{ convertToVND(dev.giaThueNgay) }}/ngày</span>
-              <div class="text-muted">Cọc: {{ convertToVND(dev.tienCocYeuCau) }}</div>
+              <div class="text-muted">Định mức cọc: {{ convertToVND(dev.tienCocYeuCau) }}</div>
             </div>
           </div>
-          <div class="d-flex justify-content-between pt-1">
-            <span>Thời gian thuê: <strong>{{ selectedOrder.soNgayThue }} ngày</strong> ({{ selectedOrder.ngayBatDauThue }} &rarr; {{ selectedOrder.ngayKetThucThue }})</span>
-          </div>
-          <div class="d-flex justify-content-between pt-1 text-primary fw-bold">
-            <span>Hình thức cọc: {{ selectedOrder.hinhThucCocText }}</span>
-            <span>Tiền cọc: {{ convertToVND(selectedOrder.tienCocThucTe) }}</span>
+
+          <div class="row g-2 pt-1">
+            <div class="col-sm-6">
+              Thời gian thuê: <strong>{{ selectedOrder.soNgayThue }} ngày</strong>
+              ({{ selectedOrder.ngayBatDauThue }} &rarr; {{ selectedOrder.ngayKetThucThue }})
+            </div>
+            <div class="col-sm-6 text-sm-end">
+              Hình thức cọc: <strong class="text-primary">{{ selectedOrder.hinhThucCocText }}</strong>
+            </div>
+            <div class="col-sm-4">Tiền thuê máy: <strong class="text-danger">{{ convertToVND(selectedOrder.tongTienThue) }}</strong></div>
+            <div class="col-sm-4">Tiền cọc phải thu: <strong class="text-primary">{{ convertToVND(selectedOrder.tienCocThucTe) }}</strong></div>
+            <div class="col-sm-4 text-sm-end">Tổng thanh toán đầu: <strong class="text-dark fs-6">{{ convertToVND(selectedOrder.tongThanhToanBanDau) }}</strong></div>
           </div>
         </div>
 
-        <!-- Khối 3: Nhật ký tiến trình đơn (Audit Trail & Status History Log) -->
+        <!-- Khối 3: HÌNH ẢNH CCCD 2 MẶT & CHỨNG TỪ THẾ CHÂN TỪ NGƯỜI THUÊ -->
+        <div class="p-3 rounded-3 mb-3 small border bg-white">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold text-success mb-0">
+              <i class="fa fa-id-card me-1"></i> HỒ SƠ ẢNH CCCD & CHỨNG TỪ THẾ CHÂN NGƯỜI THUÊ
+            </h6>
+            <span v-if="selectedOrder.anhCccdMatTruoc || selectedOrder.anhCccdMatSau" class="badge bg-success-subtle text-success border border-success-subtle">
+              <i class="fa fa-check-circle me-1"></i> Đã gửi ảnh CCCD
+            </span>
+          </div>
+
+          <!-- Hiển thị 2 ảnh mặt trước & mặt sau CCCD do khách chụp/tải lên -->
+          <div v-if="selectedOrder.anhCccdMatTruoc || selectedOrder.anhCccdMatSau" class="row g-3 text-center">
+            <div class="col-sm-6" v-if="selectedOrder.anhCccdMatTruoc">
+              <div class="p-2 bg-light rounded-3 border h-100">
+                <small class="fw-bold text-dark d-block mb-2">1. Ảnh Mặt Trước CCCD</small>
+                <img
+                  :src="selectedOrder.anhCccdMatTruoc"
+                  alt="Ảnh mặt trước CCCD người thuê"
+                  class="img-fluid rounded border shadow-sm cccd-admin-thumb"
+                  @click="previewCccdImg = selectedOrder.anhCccdMatTruoc"
+                />
+                <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                  <i class="fa fa-search-plus me-1"></i> Bấm vào ảnh để phóng to đối chiếu
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6" v-if="selectedOrder.anhCccdMatSau">
+              <div class="p-2 bg-light rounded-3 border h-100">
+                <small class="fw-bold text-dark d-block mb-2">2. Ảnh Mặt Sau CCCD</small>
+                <img
+                  :src="selectedOrder.anhCccdMatSau"
+                  alt="Ảnh mặt sau CCCD người thuê"
+                  class="img-fluid rounded border shadow-sm cccd-admin-thumb"
+                  @click="previewCccdImg = selectedOrder.anhCccdMatSau"
+                />
+                <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                  <i class="fa fa-search-plus me-1"></i> Bấm vào ảnh để phóng to đối chiếu
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thông tin bổ sung nếu là chuyển khoản / thế chân thiết bị hoặc đơn chưa có ảnh CCCD -->
+          <div v-else-if="selectedOrder.hinhThucCoc === 'GIAY_TO_TUY_THAN'" class="alert alert-light border text-muted mb-0">
+            <i class="fa fa-info-circle me-1"></i> Đơn này chưa có ảnh chụp CCCD đính kèm trên hệ thống (khách xuất trình CCCD gắn chip bản gốc khi nhận máy).
+          </div>
+
+          <div v-if="selectedOrder.maGiaoDichQr" class="mt-2 p-2 bg-light rounded border">
+            <i class="fa fa-qrcode text-primary me-1"></i>
+            Mã giao dịch chuyển khoản / cọc: <code class="fw-bold">{{ selectedOrder.maGiaoDichQr }}</code>
+          </div>
+          <div v-if="selectedOrder.hinhThucCoc === 'MAY_ANH_MAY_TINH' && selectedOrder.ghiChuTheChan" class="mt-2 p-2 bg-warning-subtle rounded border border-warning-subtle">
+            <i class="fa fa-laptop text-warning-emphasis me-1"></i>
+            Thiết bị thế chân tại shop: <strong>{{ selectedOrder.ghiChuTheChan }}</strong>
+          </div>
+        </div>
+
+        <!-- Khối 4: Nhật ký tiến trình đơn (Audit Trail & Status History Log) -->
         <div class="mb-3 small">
           <h6 class="fw-bold text-dark mb-2">NHẬT KÝ TIẾN TRÌNH ĐƠN</h6>
           <ul class="list-group list-group-flush border rounded-3">
@@ -256,9 +335,50 @@
           </ul>
         </div>
 
-        <div class="text-end pt-2 border-top">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+          <div class="d-flex gap-2">
+            <button
+              v-if="selectedOrder.trangThai === 'CHO_DUYET'"
+              class="btn btn-warning btn-sm fw-semibold"
+              @click="confirmDeposit(selectedOrder)"
+            >
+              <i class="fa fa-check me-1"></i> Duyệt Cọc Ngay
+            </button>
+            <button
+              v-else-if="selectedOrder.trangThai === 'DA_XAC_NHAN_COC'"
+              class="btn btn-primary btn-sm fw-semibold"
+              @click="handoverPhone(selectedOrder)"
+            >
+              <i class="fa fa-mobile me-1"></i> Bàn Giao Máy
+            </button>
+            <button
+              v-else-if="selectedOrder.trangThai === 'DANG_THUE'"
+              class="btn btn-info text-white btn-sm fw-semibold"
+              @click="receiveReturnedPhone(selectedOrder)"
+            >
+              <i class="fa fa-undo me-1"></i> Nhận Trả Máy
+            </button>
+            <button
+              v-else-if="selectedOrder.trangThai === 'DA_TRA_MAY'"
+              class="btn btn-success btn-sm fw-semibold"
+              @click="completeAndRefund(selectedOrder)"
+            >
+              <i class="fa fa-money me-1"></i> Hoàn Trả Cọc
+            </button>
+          </div>
           <button class="btn btn-secondary btn-sm" @click="selectedOrder = null">Đóng</button>
         </div>
+      </div>
+    </div>
+
+    <!-- LIGHTBOX PHÓNG TO ẢNH CCCD KHI ADMIN BẤM VÀO -->
+    <div v-if="previewCccdImg" class="modal-backdrop-custom d-flex align-items-center justify-content-center p-3" style="z-index: 1080;" @click="previewCccdImg = null">
+      <div class="bg-white p-3 rounded-4 shadow-lg text-center" style="max-width: 90vw; max-height: 90vh;" @click.stop>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="text-dark"><i class="fa fa-id-card text-primary me-1"></i> Ảnh CCCD Đối Chiếu (Phóng To)</strong>
+          <button class="btn-close" @click="previewCccdImg = null"></button>
+        </div>
+        <img :src="previewCccdImg" alt="Phóng to ảnh CCCD" class="img-fluid rounded border" style="max-height: 78vh; object-fit: contain;" />
       </div>
     </div>
   </div>
@@ -276,9 +396,11 @@ import { convertToVND } from '@/utils/formatters';       // Định dạng tiề
 const orderStore = useOrderStore();
 const phoneStore = usePhoneStore();
 const selectedOrder = ref(null);                         // Đơn hàng đang được chọn xem chi tiết
+const previewCccdImg = ref(null);                        // Ảnh CCCD đang phóng to
 
-onMounted(() => {
+onMounted(async () => {
   orderStore.syncFromStorage();
+  await orderStore.fetchOrders({ all: true });
 });
 
 // Hàm đặt lại bộ lọc tìm kiếm (Reset filters)
@@ -410,5 +532,17 @@ const completeAndRefund = (order) => {
   height: 100vh;
   background: rgba(0, 0, 0, 0.5);
   z-index: 1050;
+}
+
+.cccd-admin-thumb {
+  max-height: 180px;
+  width: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+  transition: transform 0.2s ease;
+}
+
+.cccd-admin-thumb:hover {
+  transform: scale(1.02);
 }
 </style>

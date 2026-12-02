@@ -133,10 +133,34 @@
             </label>
           </div>
           <!-- Hiển thị tiền mặt thực tế phải nộp -->
-          <div class="mt-2 p-2 bg-white rounded border small">
-            <div class="d-flex justify-content-between">
-              <span>Tiền mặt cọc yêu cầu:</span>
+          <div class="mt-2 p-2.5 bg-white rounded border small">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Định mức cọc thiết bị:</span>
+              <span class="fw-semibold">{{ convertToVND(cartStore.totalDepositRequired) }}</span>
+            </div>
+            <div v-if="cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN'" class="d-flex justify-content-between mb-1 text-success">
+              <span>Hạn mức bảo lãnh CCCD (tối đa 10tr):</span>
+              <span>-{{ convertToVND(cartStore.cccdCoveredAmount) }}</span>
+            </div>
+            <div class="d-flex justify-content-between pt-1 border-top">
+              <span class="fw-semibold">Tiền cọc phải thanh toán thêm:</span>
               <strong class="text-primary">{{ convertToVND(cartStore.actualCashDeposit) }}</strong>
+            </div>
+            <div
+              v-if="cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN' && cartStore.actualCashDeposit > 0"
+              class="alert alert-warning py-1.5 px-2 mt-2 mb-0"
+              style="font-size: 0.76rem;"
+            >
+              <i class="fa fa-exclamation-triangle me-1"></i>
+              Tổng đơn cọc vượt <strong>10.000.000₫</strong> &rarr; Khi dùng CCCD, bạn bắt buộc cọc thêm phần chênh lệch còn lại là
+              <strong class="text-danger">{{ convertToVND(cartStore.actualCashDeposit) }}</strong>.
+            </div>
+            <div
+              v-else-if="cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN'"
+              class="text-success mt-1.5"
+              style="font-size: 0.76rem;"
+            >
+              <i class="fa fa-check-circle me-1"></i> Định mức &le; 10.000.000₫: CCCD bảo lãnh đủ 100%, miễn tiền cọc mặt!
             </div>
           </div>
         </div>
@@ -199,6 +223,10 @@
           <div class="d-flex justify-content-between fw-bold border-top pt-2 mt-2">
             <span>TỔNG TIỀN THUÊ (DonThue.TongTien):</span>
             <span class="text-danger fs-5">{{ convertToVND(cartStore.finalTotalRental) }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mt-1 pt-1 border-top text-primary fw-bold">
+            <span>Tổng thanh toán ban đầu (Thuê + Cọc):</span>
+            <span>{{ convertToVND(cartStore.finalTotalRental + cartStore.actualCashDeposit) }}</span>
           </div>
         </div>
       </div>

@@ -142,11 +142,7 @@
                       <i class="fa fa-history text-primary me-2"></i> Lịch sử thuê & Đơn hàng
                     </router-link>
                   </li>
-                  <li>
-                    <router-link to="/admin" class="dropdown-item-link text-primary fw-bold" @click="isDropdownOpen = false">
-                      <i class="fa fa-shield text-danger me-2"></i> Cổng Quản Trị (Admin Portal)
-                    </router-link>
-                  </li>
+                
                 </ul>
 
                 <div class="pt-2 border-top">

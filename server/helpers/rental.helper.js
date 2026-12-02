@@ -5,7 +5,7 @@ export function mapMethodText(method, rawText) {
   if (rawText) return rawText;
   if (method === 'CHUYEN_KHOAN') return 'Chuyển khoản 100% qua Ngân hàng';
   if (method === 'MAY_ANH_MAY_TINH') return 'Thế chân thiết bị công nghệ (Laptop / iPad)';
-  return 'CCCD gắn chip + Cọc tiền mặt 15%';
+  return 'CCCD gắn chip (Bảo lãnh tối đa 10tr)';
 }
 
 export function buildStatusTimeline(o) {

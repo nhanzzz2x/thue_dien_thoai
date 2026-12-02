@@ -78,17 +78,71 @@
 
         <!-- ĐIỀU KIỆN 1: CĂN CƯỚC CÔNG DÂN (CCCD) -> CHỤP ẢNH / TẢI ẢNH CCCD 2 MẶT            -->
         <div v-if="cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN'" class="deposit-detail-box cccd-box p-3 rounded-3 border mb-4">
-          <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
             <h6 class="fw-bold text-primary mb-0">
               <i class="fa fa-id-card me-1"></i> Bổ Sung Ảnh Căn Cước Công Dân (CCCD) Gắn Chip
             </h6>
             <span class="badge bg-success-subtle text-success border border-success-subtle">
-              <i class="fa fa-check me-1"></i> Giảm 85% tiền mặt cọc
+              <i class="fa fa-shield me-1"></i> Bảo lãnh tối đa 10.000.000₫
             </span>
           </div>
           <p class="small text-muted mb-3">
-            Theo chính sách bảo vệ tài sản, vui lòng <strong>chụp ảnh hoặc tải lên ảnh 2 mặt CCCD gắn chip</strong> chính chủ. Hình ảnh sẽ được lưu trữ bảo mật trong hợp đồng điện tử để nhân viên đối chiếu khi giao nhận máy.
+            Theo chính sách bảo vệ tài sản, vui lòng <strong>chụp ảnh hoặc tải lên ảnh 2 mặt CCCD gắn chip</strong> chính chủ. Hình ảnh sẽ được lưu trữ bảo mật và gửi trực tiếp cho Admin đối chiếu khi duyệt đơn.
           </p>
+
+          <!-- BẢNG RÀNG BUỘC HẠN MỨC BẢO LÃNH CCCD (TỐI ĐA 10 TRIỆU) -->
+          <div class="bg-white rounded-3 border p-3 mb-3 small">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Tổng định mức cọc đơn hàng:</span>
+              <strong>{{ convertToVND(cartStore.totalDepositRequired) }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1 text-success">
+              <span>Hạn mức bảo lãnh bằng CCCD (tối đa 10.000.000₫):</span>
+              <strong>-{{ convertToVND(cartStore.cccdCoveredAmount) }}</strong>
+            </div>
+            <div class="d-flex justify-content-between pt-2 border-top fw-bold">
+              <span>Số tiền cọc còn lại bắt buộc thanh toán:</span>
+              <span :class="cartStore.actualCashDeposit > 0 ? 'text-danger fs-6' : 'text-success fs-6'">
+                {{ convertToVND(cartStore.actualCashDeposit) }}
+              </span>
+            </div>
+
+            <div v-if="cartStore.actualCashDeposit > 0" class="alert alert-danger py-2 px-3 mt-2 mb-0 small">
+              <i class="fa fa-exclamation-circle me-1"></i>
+              <strong>Ràng buộc đơn trên 10 triệu:</strong> Tổng cọc thiết bị vượt hạn mức CCCD 10.000.000₫. Quý khách bắt buộc phải thanh toán thêm phần tiền cọc chênh lệch còn lại là
+              <strong>{{ convertToVND(cartStore.actualCashDeposit) }}</strong> (Tổng thanh toán ban đầu gồm tiền thuê: <strong>{{ convertToVND(cartStore.finalTotalRental + cartStore.actualCashDeposit) }}</strong>).
+            </div>
+            <div v-else class="alert alert-success py-2 px-3 mt-2 mb-0 small">
+              <i class="fa fa-check-circle me-1"></i>
+              Đơn hàng có định mức &le; 10.000.000₫ &rarr; CCCD gắn chip bảo lãnh đủ 100% tiền cọc (0₫ tiền cọc thêm).
+            </div>
+          </div>
+
+          <!-- Nếu đơn > 10tr có tiền cọc chênh lệch cần thanh toán -> Hiện mã VietQR để khách quét thanh toán phần còn lại -->
+          <div v-if="cartStore.actualCashDeposit > 0" class="bg-white rounded-3 border p-3 mb-3">
+            <div class="row g-3 align-items-center">
+              <div class="col-md-4 text-center">
+                <img
+                  :src="vietQrUrl"
+                  alt="Mã QR Thanh toán phần tiền cọc còn lại"
+                  class="img-fluid rounded border p-1"
+                  style="max-width: 160px;"
+                />
+              </div>
+              <div class="col-md-8 small">
+                <h6 class="fw-bold text-danger mb-1">
+                  <i class="fa fa-qrcode me-1"></i> Thanh Toán Phần Chênh Lệch Vượt 10 Triệu + Tiền Thuê
+                </h6>
+                <p class="text-muted mb-2">
+                  Quét mã VietQR để thanh toán tổng cộng <strong class="text-danger">{{ convertToVND(cartStore.finalTotalRental + cartStore.actualCashDeposit) }}</strong> (trong đó tiền cọc phần dư là <strong>{{ convertToVND(cartStore.actualCashDeposit) }}</strong>, sẽ hoàn lại 100% khi trả máy).
+                </p>
+                <div class="bg-light p-2 rounded border">
+                  <div>Ngân hàng: <strong>MB Bank</strong> &bull; STK: <strong class="text-primary font-monospace">0908123456</strong></div>
+                  <div>Nội dung CK: <strong class="text-danger font-monospace">THUEMAY {{ tempOrderCode }}</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <!-- Nút nạp ảnh CCCD mẫu phục vụ báo cáo đồ án -->
           <div class="mb-3 text-end">
@@ -467,17 +521,36 @@ const triggerFileUpload = (side) => {
   }
 };
 
-// Đọc file tải lên thành DataURL
+// Nén ảnh trước khi lưu vào MySQL để tải nhanh & không vượt giới hạn kích thước request
+const compressDataUrl = (rawDataUrl, maxWidth = 960, quality = 0.75) => {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+};
+
+// Đọc file tải lên thành DataURL (có nén tối ưu)
 const onFileChange = (e, side) => {
   const file = e.target.files?.[0];
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = (event) => {
+  reader.onload = async (event) => {
+    const compressed = await compressDataUrl(event.target.result);
     if (side === 'FRONT') {
-      cccdFrontImg.value = event.target.result;
+      cccdFrontImg.value = compressed;
     } else {
-      cccdBackImg.value = event.target.result;
+      cccdBackImg.value = compressed;
     }
   };
   reader.readAsDataURL(file);
@@ -511,17 +584,20 @@ const startCamera = async (side) => {
   }
 };
 
-// Chụp ảnh từ video stream
-const capturePhoto = (side) => {
+// Chụp ảnh từ video stream (có tối ưu kích thước ảnh)
+const capturePhoto = async (side) => {
   const videoEl = side === 'FRONT' ? frontVideoRef.value : backVideoRef.value;
   if (!videoEl) return;
 
+  const rawWidth = videoEl.videoWidth || 640;
+  const rawHeight = videoEl.videoHeight || 480;
+  const scale = rawWidth > 960 ? 960 / rawWidth : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = videoEl.videoWidth || 640;
-  canvas.height = videoEl.videoHeight || 480;
+  canvas.width = Math.round(rawWidth * scale);
+  canvas.height = Math.round(rawHeight * scale);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
 
   if (side === 'FRONT') {
     cccdFrontImg.value = dataUrl;
@@ -609,7 +685,9 @@ const confirmAndSignContract = () => {
     rentalDays: cartStore.rentalDays,
     depositMethod: cartStore.selectedDepositMethod,
     depositMethodText: cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN' 
-      ? 'Căn cước công dân (CCCD) - Đã chụp 2 mặt'
+      ? (cartStore.actualCashDeposit > 0
+          ? `CCCD (Bảo lãnh 10tr) + Cọc phần dư ${convertToVND(cartStore.actualCashDeposit)}`
+          : 'Căn cước công dân (CCCD) - Bảo lãnh 100% (<= 10tr)')
       : (cartStore.selectedDepositMethod === 'CHUYEN_KHOAN' ? 'Chuyển khoản Ngân hàng / VNPay (Mã QR)' : 'Laptop / iPad (Kiểm tra tại shop 180 Cao Lỗ)'),
     cashDeposit: cartStore.actualCashDeposit,
     subTotalRental: cartStore.subTotalRental,
@@ -617,7 +695,9 @@ const confirmAndSignContract = () => {
     finalTotalRental: cartStore.finalTotalRental,
     anhCccdMatTruoc: cccdFrontImg.value,
     anhCccdMatSau: cccdBackImg.value,
-    maGiaoDichQr: cartStore.selectedDepositMethod === 'CHUYEN_KHOAN' ? `VNPAY_${Date.now()}` : null,
+    maGiaoDichQr: (cartStore.selectedDepositMethod === 'CHUYEN_KHOAN' || (cartStore.selectedDepositMethod === 'GIAY_TO_TUY_THAN' && cartStore.actualCashDeposit > 0))
+      ? `VNPAY_${Date.now()}`
+      : null,
     ghiChuTheChan: cartStore.selectedDepositMethod === 'MAY_ANH_MAY_TINH' ? `Thiết bị kiểm tra tại shop: ${techDeviceNote.value}` : 'Hợp đồng trực tuyến',
     note: `Đã ký hợp đồng ${tempContractCode.value} thành công.`
   });
